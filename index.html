@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Mario To-Do List & Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Press Start 2P untuk Gaya Retro Pixel -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        pixel: ['"Press Start 2P"', 'cursive'],
+                        sans: ['Fredoka', 'sans-serif'],
+                    },
+                    colors: {
+                        marioRed: '#E52521',
+                        marioBlue: '#002FBE',
+                        marioYellow: '#F3C600',
+                        marioGreen: '#43B047',
+                        marioBrown: '#944200',
+                        skyBlue: '#5C94FC',
+                    },
+                    boxShadow: {
+                        pixel: '4px 4px 0px 0px #000',
+                        'pixel-active': '2px 2px 0px 0px #000',
+                        'pixel-lg': '8px 8px 0px 0px #000',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Desain Tambahan untuk Pixel Art Aesthetics */
+        .pixel-border {
+            border: 4px solid black;
+        }
+        .pixel-btn {
+            position: relative;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .pixel-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px 0px #000 !important;
+        }
+        
+        /* Animasi Koin Melompat */
+        @keyframes coin-jump {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            50% { transform: translateY(-50px) scale(1.2); opacity: 1; }
+            100% { transform: translateY(-100px) scale(0.8); opacity: 0; }
+        }
+        .coin-animation {
+            animation: coin-jump 0.6s ease-out forwards;
+        }
+
+        /* Brick Pattern untuk Header/Footer */
+        .brick-pattern {
+            background-color: #944200;
+            background-image: 
+                linear-gradient(30deg, #743400 12%, transparent 12.5%, transparent 87%, #743400 87.5%, #743400),
+                linear-gradient(150deg, #743400 12%, transparent 12.5%, transparent 87%, #743400 87.5%, #743400),
+                linear-gradient(30deg, #743400 12%, transparent 12.5%, transparent 87%, #743400 87.5%, #743400),
+                linear-gradient(150deg, #743400 12%, transparent 12.5%, transparent 87%, #743400 87.5%, #743400),
+                linear-gradient(60deg, #743400 25%, transparent 25.5%, transparent 75%, #743400 75.5%, #743400),
+                linear-gradient(60deg, #743400 25%, transparent 25.5%, transparent 75%, #743400 75.5%, #743400);
+            background-size: 40px 60px;
+            background-position: 0 0, 0 0, 20px 30px, 20px 30px, 0 0, 20px 30px;
+            border-bottom: 6px solid #000;
+        }
+
+        /* Efek Berkedip Khas Retro */
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        .blink-text {
+            animation: blink 1.2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-skyBlue min-h-screen font-sans text-gray-900 overflow-x-hidden">
+
+    <!-- Efek Audio 8-Bit Menggunakan Web Audio API -->
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'coin') {
+                // Suara koin legendaris Mario (Dua nada cepat tinggi)
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(987.77, now); // B5
+                osc.frequency.setValueAtTime(1318.51, now + 0.08); // E6
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } else if (type === 'jump') {
+                // Suara lompatan Mario (Frekuensi naik cepat)
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            } else if (type === 'powerup') {
+                // Arpeggio Power-up
+                const notes = [330, 392, 659, 523, 587, 784]; // E4, G4, E5, C5, D5, G5
+                notes.forEach((freq, idx) => {
+                    const noteOsc = audioCtx.createOscillator();
+                    const noteGain = audioCtx.createGain();
+                    noteOsc.type = 'square';
+                    noteOsc.connect(noteGain);
+                    noteGain.connect(audioCtx.destination);
+                    noteOsc.frequency.setValueAtTime(freq, now + (idx * 0.08));
+                    noteGain.gain.setValueAtTime(0.08, now + (idx * 0.08));
+                    noteGain.gain.exponentialRampToValueAtTime(0.001, now + (idx * 0.08) + 0.15);
+                    noteOsc.start(now + (idx * 0.08));
+                    noteOsc.stop(now + (idx * 0.08) + 0.2);
+                });
+            } else if (type === 'stomp') {
+                // Suara menginjak musuh (Goomba stomped)
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.exponentialRampToValueAtTime(10, now + 0.12);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'gameover') {
+                // Melodi singkat kekalahan
+                const notes = [400, 350, 300, 250];
+                notes.forEach((freq, idx) => {
+                    const noteOsc = audioCtx.createOscillator();
+                    const noteGain = audioCtx.createGain();
+                    noteOsc.type = 'square';
+                    noteOsc.connect(noteGain);
+                    noteGain.connect(audioCtx.destination);
+                    noteOsc.frequency.setValueAtTime(freq, now + (idx * 0.15));
+                    noteGain.gain.setValueAtTime(0.1, now + (idx * 0.15));
+                    noteGain.gain.exponentialRampToValueAtTime(0.001, now + (idx * 0.15) + 0.2);
+                    noteOsc.start(now + (idx * 0.15));
+                    noteOsc.stop(now + (idx * 0.15) + 0.25);
+                });
+            }
+        }
+    </script>
+
+    <!-- CONTAINER UTAMA APP -->
+    <div id="app" class="flex flex-col min-h-screen">
+        
+        <!-- ================= PAGE 1: LOGIN PAGE ================= -->
+        <div id="login-page" class="flex flex-col flex-grow items-center justify-center p-4">
+            <div class="max-w-md w-full bg-white pixel-border shadow-pixel-lg rounded-none p-6 md:p-8 text-center relative">
+                <!-- Hiasan Atas Pixel Art -->
+                <div class="absolute -top-6 left-1/2 transform -translate-x-1/2 flex gap-1">
+                    <div class="w-4 h-4 bg-marioRed pixel-border"></div>
+                    <div class="w-4 h-4 bg-marioYellow pixel-border"></div>
+                    <div class="w-4 h-4 bg-marioGreen pixel-border"></div>
+                </div>
+
+                <!-- Judul Game/Aplikasi -->
+                <h1 class="font-pixel text-xl md:text-2xl text-marioRed mb-2 leading-tight">SUPER TO-DO</h1>
+                <h2 class="font-pixel text-sm text-marioBlue mb-6 tracking-widest">MARIO EDITION</h2>
+
+                <!-- Maskot Sederhana SVG -->
+                <div class="flex justify-center mb-6">
+                    <svg class="w-20 h-20 animate-bounce" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Topi Mario -->
+                        <path d="M4 1H11V2H13V3H3V2H4V1Z" fill="#E52521"/>
+                        <path d="M2 3H14V4H1V3H2Z" fill="#E52521"/>
+                        <!-- Rambut & Muka -->
+                        <path d="M3 4H12V5H13V6H12V7H11V8H8V9H5V8H3V7H2V5H3V4Z" fill="#FCD1A1"/>
+                        <path d="M1 5H3V6H4V7H3V8H1V5Z" fill="#944200"/>
+                        <path d="M11 5H13V6H12V7H11V5Z" fill="#944200"/>
+                        <path d="M6 5H8V6H6V5Z" fill="#000"/>
+                        <!-- Kumis -->
+                        <path d="M5 7H11V8H5V7Z" fill="#000"/>
+                    </svg>
+                </div>
+
+                <!-- Formulir Login -->
+                <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4 text-left">
+                    <div>
+                        <label class="block font-pixel text-[10px] text-gray-700 mb-2">KARAKTER (USERNAME)</label>
+                        <input type="text" id="username" required placeholder="Contoh: Pablo" 
+                            class="w-full p-3 font-pixel text-xs bg-gray-100 border-4 border-black focus:bg-yellow-50 focus:outline-none transition-colors">
+                    </div>
+                    <div>
+                        <label class="block font-pixel text-[10px] text-gray-700 mb-2">KODE KUNCI (PASSWORD)</label>
+                        <input type="password" id="password" required placeholder="Sandi Rahasia" 
+                            class="w-full p-3 font-pixel text-xs bg-gray-100 border-4 border-black focus:bg-yellow-50 focus:outline-none transition-colors">
+                    </div>
+                    
+                    <div class="p-3 bg-yellow-100 border-2 border-dashed border-marioYellow rounded text-xs leading-relaxed text-gray-700">
+                        <span class="font-bold text-marioRed">🎮 Petunjuk Masuk:</span><br>
+                        Gunakan Akun Admin Baru: <br>
+                        Username: <span class="font-mono font-bold">pablo</span> | Sandi: <span class="font-mono font-bold">123</span>
+                    </div>
+
+                    <div id="login-error" class="hidden text-red-600 font-pixel text-[10px] text-center bg-red-100 p-2 border-2 border-red-600">
+                        AKSES DITOLAK! COBA LAGI!
+                    </div>
+
+                    <button type="submit" class="pixel-btn w-full bg-marioRed hover:bg-red-600 text-white font-pixel text-xs p-4 border-4 border-black shadow-pixel mt-2">
+                        MULAI PETUALANGAN!
+                    </button>
+                </form>
+
+                <p class="text-[10px] text-gray-400 mt-6 font-pixel">© 1985-2026 NINTENDO / TODO-APP DEV</p>
+            </div>
+        </div>
+
+        <!-- ================= PAGE 2 & 3: MAIN APP (DASHBOARD & TO-DO MANAGER) ================= -->
+        <div id="main-app-container" class="hidden flex-col flex-grow">
+            
+            <!-- BRICK HEADER BAR -->
+            <header class="brick-pattern p-4 sticky top-0 z-50">
+                <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+                    <!-- Brand & User Status -->
+                    <div class="flex items-center gap-3">
+                        <!-- Icon Topi Mini -->
+                        <div class="w-10 h-10 bg-marioRed pixel-border flex items-center justify-center text-white font-pixel text-lg shadow-pixel">
+                            P
+                        </div>
+                        <div>
+                            <h1 class="font-pixel text-white text-xs md:text-sm tracking-wide leading-tight">SUPER TODO DASHBOARD</h1>
+                            <p class="text-marioYellow font-pixel text-[9px] mt-1">PEMAIN: <span id="player-display" class="text-white">PABLO</span> [ADMIN]</p>
+                        </div>
+                    </div>
+
+                    <!-- Hub Score HUD (Gaya Klasik NES) -->
+                    <div class="flex gap-4 md:gap-6 text-white font-pixel text-[10px] md:text-xs">
+                        <div class="text-center bg-black/40 px-3 py-1.5 border border-white/20">
+                            <p class="text-gray-300">TUGAS</p>
+                            <p id="hud-score" class="text-marioYellow mt-1">000000</p>
+                        </div>
+                        <div class="text-center bg-black/40 px-3 py-1.5 border border-white/20 relative">
+                            <p class="text-gray-300">KOIN</p>
+                            <p class="text-marioYellow mt-1 flex items-center justify-center gap-1">
+                                <span class="inline-block w-2.5 h-3.5 bg-marioYellow border border-black rounded-sm animate-pulse"></span>
+                                x <span id="hud-coins" class="text-white">00</span>
+                            </p>
+                            <!-- Wadah Animasi Koin Terbang -->
+                            <div id="coin-fly-container" class="absolute inset-0 pointer-events-none"></div>
+                        </div>
+                        <div class="text-center bg-black/40 px-3 py-1.5 border border-white/20">
+                            <p class="text-gray-300">LEVEL</p>
+                            <p id="hud-world" class="text-marioGreen mt-1">WORLD 1-1</p>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Keluar / Logout -->
+                    <button onclick="handleLogout()" class="pixel-btn bg-gray-700 hover:bg-gray-800 text-white font-pixel text-[9px] px-3 py-2 border-2 border-black shadow-pixel">
+                        KELUAR
+                    </button>
+                </div>
+            </header>
+
+            <!-- SUB-NAV / TABS -->
+            <div class="bg-amber-100 border-b-4 border-black p-2">
+                <div class="max-w-6xl mx-auto flex justify-center gap-2">
+                    <button id="tab-dashboard" onclick="switchTab('dashboard')" class="pixel-btn bg-marioYellow text-black font-pixel text-[10px] px-4 py-2 border-2 border-black shadow-pixel-active translate-x-[2px] translate-y-[2px]">
+                        📊 DASHBOARD ADMIN
+                    </button>
+                    <button id="tab-todos" onclick="switchTab('todos')" class="pixel-btn bg-white text-black font-pixel text-[10px] px-4 py-2 border-2 border-black shadow-pixel">
+                        🍄 DAFTAR TUGAS
+                    </button>
+                </div>
+            </div>
+
+            <!-- MAIN CONTENT AREA -->
+            <main class="flex-grow p-4 md:p-6 max-w-6xl w-full mx-auto">
+                
+                <!-- ---------------- SUB-PAGE A: DASHBOARD ADMIN ---------------- -->
+                <div id="view-dashboard" class="space-y-6">
+                    
+                    <!-- Sambutan Banner -->
+                    <div class="bg-white pixel-border shadow-pixel p-5 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div class="space-y-2 text-center md:text-left">
+                            <h2 class="font-pixel text-sm md:text-lg text-marioRed">Selamat Datang Kembali, Komandan Kerajaan Jamur!</h2>
+                            <p class="text-gray-600 text-sm">Kelola tugas-tugas kerajaan Anda, kalahkan monster (todo), dan kumpulkan koin demi menyelamatkan Putri Peach!</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <!-- Kotak Misteri Klik Interaktif -->
+                            <div onclick="clickMysteryBox()" class="w-16 h-16 bg-marioYellow pixel-border shadow-pixel flex items-center justify-center cursor-pointer select-none group active:scale-95 transition-transform">
+                                <span class="font-pixel text-2xl text-white group-hover:scale-110 block animate-bounce">?</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Statistik Grid (Admin Cards) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <!-- Total Monsters (Active Tasks) -->
+                        <div class="bg-red-100 border-4 border-black shadow-pixel p-4 relative overflow-hidden">
+                            <div class="absolute -right-2 -bottom-2 opacity-15">
+                                <svg class="w-24 h-24" fill="#000" viewBox="0 0 16 16"><path d="M4 14h8v2H4zM1 7h14v2H1zm1-3h12v2H2zm2-3h8v2H4z"/></svg>
+                            </div>
+                            <h3 class="font-pixel text-[10px] text-red-800">MUSUH AKTIF (TODO)</h3>
+                            <p id="stat-active-todos" class="font-pixel text-3xl text-black mt-2">0</p>
+                            <p class="text-xs text-red-600 mt-1">Harus segera diselesaikan!</p>
+                        </div>
+
+                        <!-- Defeated Monsters (Completed Tasks) -->
+                        <div class="bg-green-100 border-4 border-black shadow-pixel p-4 relative overflow-hidden">
+                            <div class="absolute -right-2 -bottom-2 opacity-15">
+                                <svg class="w-24 h-24" fill="#000" viewBox="0 0 16 16"><path d="M8 0L2 6h4v10h4V6h4L8 0z"/></svg>
+                            </div>
+                            <h3 class="font-pixel text-[10px] text-green-800">MUSUH TERKALAHKAN</h3>
+                            <p id="stat-completed-todos" class="font-pixel text-3xl text-black mt-2">0</p>
+                            <p class="text-xs text-green-600 mt-1">Tugas sukses dibereskan.</p>
+                        </div>
+
+                        <!-- Coin Multiplier / Score -->
+                        <div class="bg-yellow-100 border-4 border-black shadow-pixel p-4 relative overflow-hidden">
+                            <div class="absolute -right-2 -bottom-2 opacity-15">
+                                <svg class="w-24 h-24" fill="#000" viewBox="0 0 16 16"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/></svg>
+                            </div>
+                            <h3 class="font-pixel text-[10px] text-yellow-800">KOIN PETUALANGAN</h3>
+                            <p id="stat-coins" class="font-pixel text-3xl text-black mt-2">0</p>
+                            <p class="text-xs text-yellow-600 mt-1">Bonus koin terkumpul.</p>
+                        </div>
+
+                        <!-- Completion Rate -->
+                        <div class="bg-blue-100 border-4 border-black shadow-pixel p-4 relative overflow-hidden">
+                            <div class="absolute -right-2 -bottom-2 opacity-15">
+                                <svg class="w-24 h-24" fill="#000" viewBox="0 0 16 16"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zM5.4 10.1L8 7.5l2.6 2.6c.4.4 1 .4 1.4 0s.4-1 0-1.4L9.4 6.1l2.6-2.6c.4-.4.4-1 0-1.4s-1-.4-1.4 0L8 4.7l-2.6-2.6c-.4-.4-1-.4-1.4 0s-.4 1 0 1.4l2.6 2.6-2.6 2.6c-.4.4-.4 1 0 1.4s1 .4 1.4 0z"/></svg>
+                            </div>
+                            <h3 class="font-pixel text-[10px] text-blue-800">PERSENTASE PROGRESS</h3>
+                            <p id="stat-completion-rate" class="font-pixel text-3xl text-black mt-2">0%</p>
+                            <p class="text-xs text-blue-600 mt-1">Menuju Kemenangan!</p>
+                        </div>
+                    </div>
+
+                    <!-- Visual Grafik Progress (Custom HTML/Tailwind retro style) -->
+                    <div class="bg-white pixel-border shadow-pixel p-6">
+                        <h3 class="font-pixel text-xs text-gray-800 mb-4">MAP PENJELAJAHAN KERAJAAN (PROGRESS BAR)</h3>
+                        <div class="relative w-full bg-gray-200 h-10 pixel-border overflow-hidden flex items-center">
+                            <!-- Garis Finis Bendera -->
+                            <div class="absolute right-10 top-0 bottom-0 w-2 bg-black flex flex-col justify-between">
+                                <div class="w-6 h-4 bg-white border border-black -translate-x-2 font-pixel text-[8px] flex items-center justify-center font-bold">🏁</div>
+                            </div>
+                            <!-- Baris Progress yang terisi -->
+                            <div id="progressbar-fill" class="h-full bg-marioGreen transition-all duration-500" style="width: 0%"></div>
+                            <!-- Icon Mario Berjalan sesuai Persentase -->
+                            <div id="progressbar-avatar" class="absolute transition-all duration-500" style="left: calc(0% - 16px)">
+                                <span class="text-2xl">🏃‍♂️</span>
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-xs mt-2 text-gray-600 font-pixel text-[9px]">
+                            <span>START (WORLD 1-1)</span>
+                            <span class="blink-text text-marioRed">PUTRI PEACH MENUNGGU!</span>
+                            <span>CASTLE (FINISH)</span>
+                        </div>
+                    </div>
+
+                    <!-- Quick Task Monitor (Daftar Cepat) -->
+                    <div class="bg-white pixel-border shadow-pixel p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-pixel text-xs text-gray-800">📋 MONITORING TUGAS UTAMA (TOP PRIORITAS)</h3>
+                            <button onclick="switchTab('todos')" class="text-[10px] font-pixel text-marioBlue hover:underline">
+                                Lihat Semua &rarr;
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b-4 border-black bg-gray-100 font-pixel text-[9px] text-gray-600">
+                                        <th class="p-3">NAMA MISI</th>
+                                        <th class="p-3">TIPE MUSUH</th>
+                                        <th class="p-3">HADIAH</th>
+                                        <th class="p-3">STATUS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-tasks-table" class="divide-y divide-gray-200 text-sm font-sans">
+                                    <!-- Baris Tugas akan di-render menggunakan JS -->
+                                    <tr>
+                                        <td colspan="4" class="p-4 text-center text-gray-500 font-pixel text-[10px]">Belum ada misi terdaftar! Masuk tab "Daftar Tugas" untuk menambahkan.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- ---------------- SUB-PAGE B: TO-DO MANAGER ---------------- -->
+                <div id="view-todos" class="hidden space-y-6">
+                    
+                    <!-- Form Tambah Tugas Baru -->
+                    <div class="bg-white pixel-border shadow-pixel p-6">
+                        <h2 class="font-pixel text-xs md:text-sm text-marioRed mb-4 flex items-center gap-2">
+                            <span>📝</span> TAMBAH MISI BARU (QUEST)
+                        </h2>
+                        
+                        <form id="todo-form" onsubmit="addTodo(event)" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                                <!-- Input Judul Tugas -->
+                                <div class="md:col-span-6">
+                                    <label class="block font-pixel text-[9px] text-gray-700 mb-2">NAMA TUGAS / PETUALANGAN</label>
+                                    <input type="text" id="task-title" required placeholder="Contoh: Bersihkan istana dari debu..." 
+                                        class="w-full p-3 bg-gray-100 border-4 border-black font-sans text-sm focus:outline-none focus:bg-yellow-50">
+                                </div>
+                                <!-- Dropdown Pilih Musuh (Prioritas) -->
+                                <div class="md:col-span-3">
+                                    <label class="block font-pixel text-[9px] text-gray-700 mb-2">TIPE TANTANGAN (KESULITAN)</label>
+                                    <select id="task-priority" class="w-full p-3 bg-gray-100 border-4 border-black font-pixel text-[9px] h-[52px] focus:outline-none focus:bg-yellow-50">
+                                        <option value="easy">🍄 GOOMBA (MUDAH)</option>
+                                        <option value="medium">🐢 KOOPA (SEDANG)</option>
+                                        <option value="hard">🔥 BOWSER (SULIT)</option>
+                                    </select>
+                                </div>
+                                <!-- Dropdown Pembuat Tugas (Simulasi Tim Admin) -->
+                                <div class="md:col-span-3">
+                                    <label class="block font-pixel text-[9px] text-gray-700 mb-2">DIBERI OLEH (PEMBERI QUEST)</label>
+                                    <select id="task-assigner" class="w-full p-3 bg-gray-100 border-4 border-black font-pixel text-[9px] h-[52px] focus:outline-none focus:bg-yellow-50">
+                                        <option value="Peach">👸 PUTRI PEACH</option>
+                                        <option value="Toad">🍄 TOAD UTAMA</option>
+                                        <option value="Luigi">🟢 LUIGI</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end">
+                                <button type="submit" class="pixel-btn bg-marioGreen hover:bg-emerald-600 text-white font-pixel text-xs px-6 py-3 border-4 border-black shadow-pixel">
+                                    + KIRIM MISI KE KERAJAAN
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Filter Kontrol -->
+                    <div class="flex flex-col sm:flex-row justify-between items-center bg-amber-100 pixel-border p-4 gap-4">
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="filterTodos('all')" id="filter-all" class="pixel-btn bg-black text-white font-pixel text-[9px] px-3 py-1.5 border-2 border-black">SEMUA</button>
+                            <button onclick="filterTodos('active')" id="filter-active" class="pixel-btn bg-white text-black font-pixel text-[9px] px-3 py-1.5 border-2 border-black shadow-pixel">AKTIF</button>
+                            <button onclick="filterTodos('completed')" id="filter-completed" class="pixel-btn bg-white text-black font-pixel text-[9px] px-3 py-1.5 border-2 border-black shadow-pixel">SELESAI</button>
+                        </div>
+                        
+                        <div class="text-right font-pixel text-[9px] text-gray-700">
+                            Total Tampilan: <span id="filtered-count" class="font-bold">0</span> Misi
+                        </div>
+                    </div>
+
+                    <!-- List To-Do (Kombinasi Grid / List Retro) -->
+                    <div id="todo-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Komponen to-do akan di-render di sini secara dinamis -->
+                    </div>
+
+                    <!-- Placeholder Kosong -->
+                    <div id="no-todos-placeholder" class="hidden text-center py-12 bg-white pixel-border shadow-pixel">
+                        <p class="font-pixel text-xs text-gray-500">Misi kosong! Seluruh Kerajaan aman dari kekacauan.</p>
+                        <p class="text-xs text-gray-400 mt-2">Gunakan formulir di atas untuk mendaftarkan rintangan baru.</p>
+                    </div>
+
+                </div>
+
+            </main>
+
+            <!-- RETRO FOOTER BRICK -->
+            <footer class="brick-pattern p-4 mt-auto text-center text-white font-pixel text-[9px]">
+                <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-2">
+                    <p class="text-yellow-300">THANK YOU MARIO! BUT OUR PRINCESS IS IN ANOTHER CASTLE!</p>
+                    <p class="text-gray-300">SUPER MARIO TODO v1.0.0 — Dibuat dengan 💻 & ☕</p>
+                </div>
+            </footer>
+
+        </div>
+
+    </div>
+
+    <!-- ================= JAVASCRIPT LOGIC (VANILLA JS) ================= -->
+    <script>
+        // --- 1. STATE & DATA INITIALIZATION ---
+        // Kredensial Pengguna Baru (PABLO & 123)
+        const USERS = {
+            'pablo': { password: '123', name: 'Pablo (Admin)', isAdmin: true },
+            'luigi': { password: 'greenie123', name: 'Luigi (Sidekick)', isAdmin: false }
+        };
+
+        let currentUser = null;
+        let todos = [
+            { id: 1, title: 'Bersihkan Bowser dari Jembatan Utama Istana', priority: 'hard', assigner: 'Peach', completed: false, createdBy: 'pablo' },
+            { id: 2, title: 'Kumpulkan Jamur Merah Cadangan di World 1-2', priority: 'easy', assigner: 'Toad', completed: true, createdBy: 'pablo' },
+            { id: 3, title: 'Perbaiki Pipa Saluran Air Hijau yang Tersumbat Tanaman Piranha', priority: 'medium', assigner: 'Luigi', completed: false, createdBy: 'pablo' }
+        ];
+
+        let currentFilter = 'all'; // all, active, completed
+        let userCoins = 15; // Koin awal petualangan
+
+        // --- 2. AUTHENTICATION CONTROLLER ---
+        function handleLogin(event) {
+            event.preventDefault();
+            const userInp = document.getElementById('username').value.trim().toLowerCase();
+            const passInp = document.getElementById('password').value;
+            const errorDiv = document.getElementById('login-error');
+
+            if (USERS[userInp] && USERS[userInp].password === passInp) {
+                // Berhasil Login
+                currentUser = {
+                    username: userInp,
+                    ...USERS[userInp]
+                };
+                
+                errorDiv.classList.add('hidden');
+                document.getElementById('login-page').classList.add('hidden');
+                document.getElementById('main-app-container').classList.remove('hidden');
+                document.getElementById('main-app-container').classList.add('flex');
+
+                // Mainkan SFX Jump/Mulai Petualangan
+                playSound('powerup');
+
+                // Update UI Profil
+                document.getElementById('player-display').innerText = currentUser.name.toUpperCase();
+                
+                // Sinkronkan Data Awal
+                updateAppUI();
+                
+                // Reset formulir
+                document.getElementById('login-form').reset();
+            } else {
+                // Gagal Login
+                errorDiv.classList.remove('hidden');
+                playSound('gameover');
+            }
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            document.getElementById('main-app-container').classList.add('hidden');
+            document.getElementById('main-app-container').classList.remove('flex');
+            document.getElementById('login-page').classList.remove('hidden');
+            playSound('gameover');
+        }
+
+        // --- 3. VIEW TAB SWITCHER ---
+        function switchTab(tabName) {
+            playSound('jump');
+            const tabDash = document.getElementById('tab-dashboard');
+            const tabTodos = document.getElementById('tab-todos');
+            const viewDash = document.getElementById('view-dashboard');
+            const viewTodos = document.getElementById('view-todos');
+
+            if (tabName === 'dashboard') {
+                // Aktifkan Dashboard Tab
+                tabDash.classList.remove('bg-white', 'shadow-pixel');
+                tabDash.classList.add('bg-marioYellow', 'shadow-pixel-active', 'translate-x-[2px]', 'translate-y-[2px]');
+                
+                tabTodos.classList.remove('bg-marioYellow', 'shadow-pixel-active', 'translate-x-[2px]', 'translate-y-[2px]');
+                tabTodos.classList.add('bg-white', 'shadow-pixel');
+
+                viewDash.classList.remove('hidden');
+                viewTodos.classList.add('hidden');
+            } else {
+                // Aktifkan Todos Tab
+                tabTodos.classList.remove('bg-white', 'shadow-pixel');
+                tabTodos.classList.add('bg-marioYellow', 'shadow-pixel-active', 'translate-x-[2px]', 'translate-y-[2px]');
+                
+                tabDash.classList.remove('bg-marioYellow', 'shadow-pixel-active', 'translate-x-[2px]', 'translate-y-[2px]');
+                tabDash.classList.add('bg-white', 'shadow-pixel');
+
+                viewTodos.classList.remove('hidden');
+                viewDash.classList.add('hidden');
+            }
+            updateAppUI();
+        }
+
+        // --- 4. TO-DO OPERATIONS (ADD, TOGGLE, DELETE) ---
+        function addTodo(event) {
+            event.preventDefault();
+            const titleInput = document.getElementById('task-title');
+            const priorityInput = document.getElementById('task-priority');
+            const assignerInput = document.getElementById('task-assigner');
+
+            const newTodo = {
+                id: Date.now(),
+                title: titleInput.value.trim(),
+                priority: priorityInput.value,
+                assigner: assignerInput.value,
+                completed: false,
+                createdBy: currentUser.username
+            };
+
+            todos.push(newTodo);
+            playSound('jump');
+
+            // Reset Input
+            titleInput.value = '';
+            
+            updateAppUI();
+        }
+
+        function toggleTodoComplete(todoId) {
+            const index = todos.findIndex(t => t.id === todoId);
+            if (index !== -1) {
+                const updatedStatus = !todos[index].completed;
+                todos[index].completed = updatedStatus;
+
+                if (updatedStatus) {
+                    // Jika selesai, dapatkan bonus koin & nyalakan musik koin
+                    userCoins += 1;
+                    triggerCoinFlyEffect();
+                    playSound('coin');
+                } else {
+                    // Jika batal selesai, kurangi koin & play stomp
+                    if (userCoins > 0) userCoins -= 1;
+                    playSound('stomp');
+                }
+                updateAppUI();
+            }
+        }
+
+        // Menghapus To-Do
+        function deleteTodo(todoId) {
+            todos = todos.filter(t => t.id !== todoId);
+            playSound('stomp');
+            updateAppUI();
+        }
+
+        function filterTodos(filterType) {
+            currentFilter = filterType;
+            playSound('jump');
+            
+            // Atur gaya aktif tombol filter
+            const filterBtns = {
+                all: document.getElementById('filter-all'),
+                active: document.getElementById('filter-active'),
+                completed: document.getElementById('filter-completed')
+            };
+
+            Object.keys(filterBtns).forEach(key => {
+                const btn = filterBtns[key];
+                if (key === filterType) {
+                    btn.classList.remove('bg-white', 'text-black', 'shadow-pixel');
+                    btn.classList.add('bg-black', 'text-white');
+                    btn.removeAttribute('style');
+                } else {
+                    btn.classList.remove('bg-black', 'text-white');
+                    btn.classList.add('bg-white', 'text-black', 'shadow-pixel');
+                }
+            });
+
+            renderTodoList();
+        }
+
+        // --- 5. INTERACTIVE GIMMICKS (Mystery Box) ---
+        function clickMysteryBox() {
+            userCoins += 1;
+            playSound('coin');
+            triggerCoinFlyEffect();
+            updateAppUI();
+        }
+
+        function triggerCoinFlyEffect() {
+            const container = document.getElementById('coin-fly-container');
+            const coin = document.createElement('div');
+            coin.className = "w-4 h-6 bg-marioYellow border-2 border-black rounded-lg absolute left-1/2 transform -translate-x-1/2 coin-animation";
+            container.appendChild(coin);
+            
+            // Hapus koin setelah animasi selesai
+            setTimeout(() => {
+                coin.remove();
+            }, 600);
+        }
+
+        // --- 6. CORE UI RENDERING & DATA BINDING ---
+        function updateAppUI() {
+            const userTodos = todos;
+
+            const activeCount = userTodos.filter(t => !t.completed).length;
+            const completedCount = userTodos.filter(t => t.completed).length;
+            const totalCount = userTodos.length;
+            const completionRate = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+            // Update Statistik Dashboard
+            document.getElementById('stat-active-todos').innerText = activeCount;
+            document.getElementById('stat-completed-todos').innerText = completedCount;
+            document.getElementById('stat-coins').innerText = userCoins;
+            document.getElementById('stat-completion-rate').innerText = `${completionRate}%`;
+
+            // Update Header HUD
+            const paddedScore = String(completedCount * 100).padStart(6, '0');
+            const paddedCoins = String(userCoins).padStart(2, '0');
+            document.getElementById('hud-score').innerText = paddedScore;
+            document.getElementById('hud-coins').innerText = paddedCoins;
+
+            // Hitung World / Level berdasarkan koin / tugas selesai
+            let worldText = "WORLD 1-1";
+            if (completedCount >= 9) worldText = "WORLD 3-1";
+            else if (completedCount >= 6) worldText = "WORLD 2-2";
+            else if (completedCount >= 3) worldText = "WORLD 1-2";
+            document.getElementById('hud-world').innerText = worldText;
+
+            // Update Progress Bar Penjelajahan
+            document.getElementById('progressbar-fill').style.width = `${completionRate}%`;
+            document.getElementById('progressbar-avatar').style.left = `calc(${completionRate}% - 16px)`;
+
+            // Render komponen-komponen utama
+            renderTodoList();
+            renderDashboardTable();
+        }
+
+        function renderTodoList() {
+            const todoListContainer = document.getElementById('todo-list');
+            const placeholder = document.getElementById('no-todos-placeholder');
+            todoListContainer.innerHTML = '';
+
+            // Filter tugas sesuai opsi yang dipilih
+            let filteredList = todos;
+            if (currentFilter === 'active') {
+                filteredList = todos.filter(t => !t.completed);
+            } else if (currentFilter === 'completed') {
+                filteredList = todos.filter(t => t.completed);
+            }
+
+            // Update Counter Filtered
+            document.getElementById('filtered-count').innerText = filteredList.length;
+
+            if (filteredList.length === 0) {
+                placeholder.classList.remove('hidden');
+                return;
+            } else {
+                placeholder.classList.add('hidden');
+            }
+
+            filteredList.forEach(todo => {
+                // Atur styling prioritas (Goomba, Koopa, Bowser)
+                let cardColor = "bg-white";
+                let badgeText = "";
+                let badgeColor = "";
+
+                if (todo.priority === 'easy') {
+                    cardColor = todo.completed ? "bg-stone-50" : "bg-amber-50";
+                    badgeText = "🍄 GOOMBA (MUDAH)";
+                    badgeColor = "bg-amber-600 text-white";
+                } else if (todo.priority === 'medium') {
+                    cardColor = todo.completed ? "bg-stone-50" : "bg-emerald-50";
+                    badgeText = "🐢 KOOPA (SEDANG)";
+                    badgeColor = "bg-marioGreen text-white";
+                } else if (todo.priority === 'hard') {
+                    cardColor = todo.completed ? "bg-stone-50" : "bg-red-50";
+                    badgeText = "🔥 BOWSER (SULIT)";
+                    badgeColor = "bg-marioRed text-white";
+                }
+
+                // Create Item Card
+                const todoEl = document.createElement('div');
+                todoEl.className = `${cardColor} pixel-border p-4 shadow-pixel flex flex-col justify-between gap-4 transition-all ${todo.completed ? 'opacity-75 grayscale' : ''}`;
+
+                todoEl.innerHTML = `
+                    <div class="space-y-2">
+                        <!-- Badge Tingkat Kesulitan & Pengirim -->
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <span class="font-pixel text-[8px] px-2 py-1 ${badgeColor} border border-black">${badgeText}</span>
+                            <span class="font-pixel text-[8px] text-gray-500">QUEST: ${todo.assigner.toUpperCase()}</span>
+                        </div>
+                        
+                        <!-- Judul Tugas -->
+                        <p class="font-sans font-semibold text-gray-800 text-base md:text-lg ${todo.completed ? 'line-through text-gray-400' : ''}">
+                            ${todo.title}
+                        </p>
+                    </div>
+
+                    <!-- Tombol Aksi Kontrol -->
+                    <div class="flex justify-between items-center pt-2 border-t border-dashed border-gray-300">
+                        <button onclick="toggleTodoComplete(${todo.id})" class="pixel-btn flex items-center gap-1.5 font-pixel text-[9px] px-3 py-2 border-2 border-black ${todo.completed ? 'bg-marioYellow text-black shadow-pixel-active' : 'bg-white text-black shadow-pixel'}">
+                            <span>${todo.completed ? '🟢 SELESAI' : '🔴 Kalahkan!'}</span>
+                        </button>
+
+                        <button onclick="deleteTodo(${todo.id})" class="pixel-btn bg-white hover:bg-gray-100 text-marioRed font-pixel text-[9px] p-2 border-2 border-black shadow-pixel" title="Hapus Tugas">
+                            🗑️
+                        </button>
+                    </div>
+                `;
+
+                todoListContainer.appendChild(todoEl);
+            });
+        }
+
+        function renderDashboardTable() {
+            const tableBody = document.getElementById('dashboard-tasks-table');
+            tableBody.innerHTML = '';
+
+            // Tampilkan hanya 4 tugas teratas untuk dashboard singkat
+            const topTasks = todos.slice(0, 4);
+
+            if (topTasks.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="p-4 text-center text-gray-500 font-pixel text-[10px]">Belum ada misi terdaftar! Masuk tab "Daftar Tugas" untuk menambahkan.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            topTasks.forEach(todo => {
+                let badgeHTML = '';
+                if (todo.priority === 'easy') badgeHTML = '<span class="px-2 py-0.5 bg-amber-500 text-white text-[8px] font-pixel border border-black">🍄 MUDAH</span>';
+                else if (todo.priority === 'medium') badgeHTML = '<span class="px-2 py-0.5 bg-emerald-500 text-white text-[8px] font-pixel border border-black">🐢 SEDANG</span>';
+                else if (todo.priority === 'hard') badgeHTML = '<span class="px-2 py-0.5 bg-red-500 text-white text-[8px] font-pixel border border-black">🦖 SULIT</span>';
+
+                const row = document.createElement('tr');
+                row.className = "hover:bg-slate-50 transition-colors";
+                row.innerHTML = `
+                    <td class="p-3 font-medium text-gray-800 max-w-[200px] truncate">${todo.title}</td>
+                    <td class="p-3">${badgeHTML}</td>
+                    <td class="p-3 font-pixel text-[10px] text-marioYellow font-bold">+1🪙</td>
+                    <td class="p-3">
+                        <span class="font-pixel text-[8px] ${todo.completed ? 'text-green-600' : 'text-amber-500 animate-pulse'}">
+                            ${todo.completed ? 'DEFEATED ✅' : 'ALIVE ⚔️'}
+                        </span>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+    </script>
+</body>
+</html>
